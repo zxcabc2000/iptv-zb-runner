@@ -21,70 +21,46 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Generate encrypted test payload, decrypt, and run
+      - name: Install AES-GCM dependency
+        run: python -m pip install --disable-pip-version-check cryptography
+
+      - name: Decrypt the pre-encrypted repository payload and run it
         env:
           CODE_ENCRYPTION_KEY: ${{ secrets.CODE_ENCRYPTION_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "${CODE_ENCRYPTION_KEY}" || { echo "CODE_ENCRYPTION_KEY is missing"; exit 1; }
+          test -f encrypted-test/payload.bin || { echo "encrypted-test/payload.bin is missing"; exit 1; }
 
-          python -m pip install --disable-pip-version-check cryptography
+          temp_dir="$(mktemp -d)"
+          cleanup() {
+            rm -rf "$temp_dir"
+          }
+          trap cleanup EXIT
 
-          python - <<'PY'
+          python - <<'PY' "$temp_dir/decrypted_test.py"
           import base64
           import os
           import pathlib
-          import subprocess
           import sys
-          import tempfile
           from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
           key = base64.b64decode(os.environ["CODE_ENCRYPTION_KEY"], validate=True)
           if len(key) != 32:
               raise SystemExit("CODE_ENCRYPTION_KEY must decode to exactly 32 bytes")
 
-          source = (
-              "print('ENCRYPTED TEST PROGRAM: RUNNING')\n"
-              "print('ENCRYPTED TEST PROGRAM: PASS')\n"
-          ).encode("utf-8")
+          encrypted_path = pathlib.Path("encrypted-test/payload.bin")
+          blob = encrypted_path.read_bytes()
+          if len(blob) < 12 + 16:
+              raise SystemExit("Encrypted payload is too short")
 
-          encrypted_path = None
-          decrypted_path = None
-          try:
-              nonce = os.urandom(12)
-              encrypted = nonce + AESGCM(key).encrypt(nonce, source, None)
-
-              with tempfile.NamedTemporaryFile(
-                  mode="wb", prefix="encrypted-test-", suffix=".bin", delete=False
-              ) as f:
-                  encrypted_path = pathlib.Path(f.name)
-                  f.write(encrypted)
-
-              # Remove the source reference before decrypting the test payload.
-              del source
-
-              blob = encrypted_path.read_bytes()
-              nonce, ciphertext = blob[:12], blob[12:]
-              plaintext = AESGCM(key).decrypt(nonce, ciphertext, None)
-
-              with tempfile.NamedTemporaryFile(
-                  mode="wb", suffix=".py", prefix="decrypted-test-", delete=False
-              ) as f:
-                  decrypted_path = pathlib.Path(f.name)
-                  f.write(plaintext)
-
-              del plaintext
-              result = subprocess.run([sys.executable, str(decrypted_path)], check=False)
-              if result.returncode != 0:
-                  raise SystemExit(result.returncode)
-
-              print("AES-256-GCM ENCRYPTION: PASS")
-              print("AES-256-GCM DECRYPTION: PASS")
-              print("DECRYPTED TEST EXECUTION: PASS")
-          finally:
-              if decrypted_path is not None:
-                  decrypted_path.unlink(missing_ok=True)
-              if encrypted_path is not None:
-                  encrypted_path.unlink(missing_ok=True)
+          nonce, ciphertext = blob[:12], blob[12:]
+          plaintext = AESGCM(key).decrypt(nonce, ciphertext, None)
+          pathlib.Path(sys.argv[1]).write_bytes(plaintext)
+          del plaintext
+          print("PRE-ENCRYPTED REPOSITORY PAYLOAD: DECRYPTED")
           PY
+
+          python "$temp_dir/decrypted_test.py"
+          echo "PRE-ENCRYPTED PAYLOAD TEST: PASS"
