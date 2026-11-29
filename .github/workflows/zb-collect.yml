@@ -59,7 +59,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for file in zblive.m3u zb_state.json err.txt collection.log; do
+          for file in zblive.m3u zb_state.json zb_progress.json err.txt collection.log; do
             if [ -e "$file" ]; then git add -- "$file"; fi
           done
           if git diff --cached --quiet; then
