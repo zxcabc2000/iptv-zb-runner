@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout private data and program
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
         with:
           repository: zxcabc2000/iptv-zb-data
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
