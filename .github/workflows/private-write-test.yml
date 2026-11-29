@@ -1,0 +1,57 @@
+name: Private Repository Write Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  private-write-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout public test repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout private repository
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/iptv-hk-macau-taiwan
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-data
+          persist-credentials: true
+
+      - name: Create and remove temporary test branch
+        working-directory: private-data
+        env:
+          RUN_ID: ${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="runner-write-test-${RUN_ID}"
+          test_file="runner-write-test.txt"
+
+          cleanup() {
+            git push origin --delete "$branch" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git switch -c "$branch"
+          printf 'Temporary write test. Run ID: %s\n' "$RUN_ID" > "$test_file"
+          git add "$test_file"
+          git commit -m "Temporary runner write permission test"
+          git push origin "$branch"
+
+          git fetch origin "$branch"
+          git cat-file -e "origin/$branch:$test_file"
+          echo "PRIVATE REPOSITORY WRITE: PASS"
+
+          git push origin --delete "$branch"
+          trap - EXIT
+          echo "TEMPORARY TEST BRANCH: DELETED"
