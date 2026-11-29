@@ -1,0 +1,47 @@
+name: Prepare Pre-Encrypted Test Payload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Encrypt test program using repository secret
+        env:
+          CODE_ENCRYPTION_KEY: ${{ secrets.CODE_ENCRYPTION_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${CODE_ENCRYPTION_KEY}" || { echo "CODE_ENCRYPTION_KEY is missing"; exit 1; }
+          python -m pip install --disable-pip-version-check cryptography
+          python - <<'PY'
+          import base64, os
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+          key = base64.b64decode(os.environ["CODE_ENCRYPTION_KEY"], validate=True)
+          if len(key) != 32:
+              raise SystemExit("Key must decode to exactly 32 bytes")
+
+          source = (
+              "print('PRE-ENCRYPTED REPOSITORY PAYLOAD: RUNNING')\\n"
+              "print('PRE-ENCRYPTED REPOSITORY PAYLOAD: PASS')\\n"
+          ).encode("utf-8")
+
+          nonce = os.urandom(12)
+          blob = nonce + AESGCM(key).encrypt(nonce, source, None)
+          encoded = base64.b64encode(blob).decode("ascii")
+          print("PAYLOAD_BASE64_BEGIN")
+          print(encoded)
+          print("PAYLOAD_BASE64_END")
+          print("PRE-ENCRYPTED PAYLOAD: READY")
+          PY
