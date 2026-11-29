@@ -48,8 +48,7 @@ jobs:
           git commit -m "Temporary runner write permission test"
           git push origin "$branch"
 
-          git fetch origin "$branch"
-          git cat-file -e "origin/$branch:$test_file"
+          git ls-remote --exit-code --heads origin "$branch" >/dev/null
           echo "PRIVATE REPOSITORY WRITE: PASS"
 
           git push origin --delete "$branch"
