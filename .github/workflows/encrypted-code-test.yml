@@ -1,0 +1,72 @@
+name: Encrypted Code Decryption Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  decrypt-and-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout public test repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Decrypt and run encrypted test payload
+        env:
+          CODE_ENCRYPTION_KEY: ${{ secrets.CODE_ENCRYPTION_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${CODE_ENCRYPTION_KEY}" || { echo "CODE_ENCRYPTION_KEY is missing"; exit 1; }
+          test -s encrypted-test/payload.bin || { echo "encrypted-test/payload.bin is missing"; exit 1; }
+
+          python -m pip install --disable-pip-version-check cryptography
+
+          python - <<'PY'
+          import base64
+          import os
+          import pathlib
+          import subprocess
+          import sys
+          import tempfile
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+          key = base64.b64decode(os.environ["CODE_ENCRYPTION_KEY"], validate=True)
+          if len(key) != 32:
+              raise SystemExit("CODE_ENCRYPTION_KEY must decode to exactly 32 bytes")
+
+          blob = pathlib.Path("encrypted-test/payload.bin").read_bytes()
+          if len(blob) < 12 + 16:
+              raise SystemExit("Encrypted payload is too short")
+
+          nonce, ciphertext = blob[:12], blob[12:]
+          plaintext = AESGCM(key).decrypt(nonce, ciphertext, None)
+
+          temp_path = None
+          try:
+              with tempfile.NamedTemporaryFile(
+                  mode="wb", suffix=".py", prefix="decrypted-test-", delete=False
+              ) as f:
+                  temp_path = pathlib.Path(f.name)
+                  f.write(plaintext)
+
+              result = subprocess.run([sys.executable, str(temp_path)], check=False)
+              if result.returncode != 0:
+                  raise SystemExit(result.returncode)
+
+              print("ENCRYPTED CODE DECRYPTION: PASS")
+              print("DECRYPTED TEST EXECUTION: PASS")
+          finally:
+              if temp_path is not None:
+                  temp_path.unlink(missing_ok=True)
+          PY
