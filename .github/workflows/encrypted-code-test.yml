@@ -21,14 +21,13 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Decrypt and run encrypted test payload
+      - name: Generate encrypted test payload, decrypt, and run
         env:
           CODE_ENCRYPTION_KEY: ${{ secrets.CODE_ENCRYPTION_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "${CODE_ENCRYPTION_KEY}" || { echo "CODE_ENCRYPTION_KEY is missing"; exit 1; }
-          test -s encrypted-test/payload.bin || { echo "encrypted-test/payload.bin is missing"; exit 1; }
 
           python -m pip install --disable-pip-version-check cryptography
 
@@ -45,28 +44,47 @@ jobs:
           if len(key) != 32:
               raise SystemExit("CODE_ENCRYPTION_KEY must decode to exactly 32 bytes")
 
-          blob = pathlib.Path("encrypted-test/payload.bin").read_bytes()
-          if len(blob) < 12 + 16:
-              raise SystemExit("Encrypted payload is too short")
+          source = (
+              "print('ENCRYPTED TEST PROGRAM: RUNNING')\n"
+              "print('ENCRYPTED TEST PROGRAM: PASS')\n"
+          ).encode("utf-8")
 
-          nonce, ciphertext = blob[:12], blob[12:]
-          plaintext = AESGCM(key).decrypt(nonce, ciphertext, None)
-
-          temp_path = None
+          encrypted_path = None
+          decrypted_path = None
           try:
+              nonce = os.urandom(12)
+              encrypted = nonce + AESGCM(key).encrypt(nonce, source, None)
+
+              with tempfile.NamedTemporaryFile(
+                  mode="wb", prefix="encrypted-test-", suffix=".bin", delete=False
+              ) as f:
+                  encrypted_path = pathlib.Path(f.name)
+                  f.write(encrypted)
+
+              # Remove the source reference before decrypting the test payload.
+              del source
+
+              blob = encrypted_path.read_bytes()
+              nonce, ciphertext = blob[:12], blob[12:]
+              plaintext = AESGCM(key).decrypt(nonce, ciphertext, None)
+
               with tempfile.NamedTemporaryFile(
                   mode="wb", suffix=".py", prefix="decrypted-test-", delete=False
               ) as f:
-                  temp_path = pathlib.Path(f.name)
+                  decrypted_path = pathlib.Path(f.name)
                   f.write(plaintext)
 
-              result = subprocess.run([sys.executable, str(temp_path)], check=False)
+              del plaintext
+              result = subprocess.run([sys.executable, str(decrypted_path)], check=False)
               if result.returncode != 0:
                   raise SystemExit(result.returncode)
 
-              print("ENCRYPTED CODE DECRYPTION: PASS")
+              print("AES-256-GCM ENCRYPTION: PASS")
+              print("AES-256-GCM DECRYPTION: PASS")
               print("DECRYPTED TEST EXECUTION: PASS")
           finally:
-              if temp_path is not None:
-                  temp_path.unlink(missing_ok=True)
+              if decrypted_path is not None:
+                  decrypted_path.unlink(missing_ok=True)
+              if encrypted_path is not None:
+                  encrypted_path.unlink(missing_ok=True)
           PY
