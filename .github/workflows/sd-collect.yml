@@ -50,7 +50,7 @@ jobs:
 
       - name: Process SD direct programme URLs (one manual run, max 30 minutes)
         working-directory: private-data
-        timeout-minutes: 30
+        timeout-minutes: 35
         run: python -m sd.main
 
       - name: Commit only SD project outputs to private repository
