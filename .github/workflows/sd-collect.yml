@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: zxcabc2000/iptv-zb-data
-          token: \${{ secrets.PRIVATE_REPO_TOKEN }}
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: private-data
           ref: main
           fetch-depth: 0
