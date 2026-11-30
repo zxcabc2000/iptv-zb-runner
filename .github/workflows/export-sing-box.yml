@@ -1,0 +1,37 @@
+name: Export sing-box image for DS918+
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sing-box-image-export
+  cancel-in-progress: false
+
+jobs:
+  export-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Pull official sing-box image for Synology DS918+ (linux/amd64)
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/sagernet/sing-box:v1.14.6"
+          docker pull --platform linux/amd64 "$IMAGE"
+          PLATFORM="$(docker image inspect "$IMAGE" --format '{{.Os}}/{{.Architecture}}')"
+          test "$PLATFORM" = "linux/amd64"
+          mkdir -p dist
+          docker image save --output dist/sing-box-v1.14.6-linux-amd64.tar "$IMAGE"
+          sha256sum dist/sing-box-v1.14.6-linux-amd64.tar > dist/SHA256SUMS.txt
+          ls -lh dist/
+
+      - name: Upload Docker image archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: sing-box-v1.14.6-linux-amd64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
