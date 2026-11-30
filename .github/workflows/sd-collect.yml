@@ -9,4 +9,5 @@ permissions:
 jobs:
   collect-sd:
     uses: zxcabc2000/iptv-zb-data/.github/workflows/sd-collect-core.yml@main
-    secrets: inherit
+    secrets:
+      PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
