@@ -6,75 +6,7 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: sd-private-data-collector
-  cancel-in-progress: false
-
 jobs:
-  collect-sd-batch:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - name: Checkout public runner
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Checkout private data and SD project
-        uses: actions/checkout@v4
-        with:
-          repository: zxcabc2000/iptv-zb-data
-          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
-          path: private-data
-          ref: main
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install FFmpeg and FFprobe
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-
-      - name: Install SD-only dependencies
-        working-directory: private-data
-        run: python -m pip install -r sd/requirements.txt
-
-      - name: Run SD-only unit tests
-        working-directory: private-data
-        run: python -m unittest discover -s sd/tests -v
-
-      - name: Process SD direct programme URLs (one manual run, max 30 minutes)
-        working-directory: private-data
-        timeout-minutes: 35
-        run: python -m sd.main
-
-      - name: Commit only SD project outputs to private repository
-        working-directory: private-data
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for file in sd/sdlive.m3u sd/sd_state.json sd/sd_error.log sd/sd_collection.log; do
-            if [ -e "$file" ]; then git add -- "$file"; fi
-          done
-          if git diff --cached --quiet; then
-            echo "No SD data changes to commit."
-            exit 0
-          fi
-          git commit -m "SD collector: process direct programme URLs"
-          for attempt in 1 2 3 4; do
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            sleep $((attempt * 8))
-            git fetch origin main
-            git rebase origin/main
-          done
-          echo "::error::Could not push SD results after four attempts."
-          exit 1
+  collect-sd:
+    uses: zxcabc2000/iptv-zb-data/.github/workflows/sd-collect-core.yml@main
+    secrets: inherit
