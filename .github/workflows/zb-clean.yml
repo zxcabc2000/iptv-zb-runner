@@ -14,7 +14,7 @@ concurrency:
 jobs:
   collect-zb:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 45
     steps:
       - name: Checkout private ZB project
         uses: actions/checkout@v4
