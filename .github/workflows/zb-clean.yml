@@ -1,7 +1,8 @@
-name: ZB live stream cleaner
+name: ZB subscription collector
 
 on:
-  workflow_dispatch:
+  schedule:
+    - cron: "0 */3 * * *"
 
 permissions:
   contents: read
@@ -11,16 +12,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  clean-zblive:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+  collect-zb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
     steps:
-      - name: Checkout public runner
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Checkout private data and program
+      - name: Checkout private ZB project
         uses: actions/checkout@v4
         with:
           repository: zxcabc2000/iptv-zb-data
@@ -30,50 +26,5 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install FFmpeg and FFprobe
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-
-      - name: Install minimal Python dependencies
-        working-directory: private-data
-        run: python -m pip install -r zb/requirements.txt
-
-      - name: Run ZB unit tests
-        working-directory: private-data
-        run: python -m unittest discover -s zb/tests -v
-
-      - name: Clean zblive.m3u (30-minute processing budget)
-        working-directory: private-data
-        run: python -m zb.clean
-
-      - name: Commit cleaner results to private repository
-        working-directory: private-data
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for file in zblive.m3u zb_clean_progress.json zb_clean.log; do
-            if [ -e "$file" ]; then git add -- "$file"; fi
-          done
-          if git diff --cached --quiet; then
-            echo "No cleaner changes to commit."
-            exit 0
-          fi
-          git commit -m "ZB cleaner: remove failed live streams"
-          for attempt in 1 2 3 4; do
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            sleep $((attempt * 8))
-            git fetch origin main
-            git rebase origin/main
-          done
-          echo "::error::Could not push cleaner results after four attempts."
-          exit 1
+      - name: Run scheduled ZB task
+        run: bash private-data/zb/run.txt
