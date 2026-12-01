@@ -25,5 +25,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
+      - name: Prepare shared runtime
+        run: bash .github/scripts/setup-runtime.sh private-data/sd/requirements.txt private-data/.sd-venv
+
       - name: Run private SD task
         run: bash private-data/sd/run.txt
