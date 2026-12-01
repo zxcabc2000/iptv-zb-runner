@@ -45,10 +45,17 @@ jobs:
             done
           done
 
-          printf '%s\n' 'requests==2.32.5' > "$RUNNER_TEMP/runtime-requirements.txt"
+          cat > "$RUNNER_TEMP/runtime-requirements.txt" <<'EOF'
+          requests==2.32.5
+          certifi==2026.11.20
+          charset-normalizer==3.5.3
+          idna==3.20
+          urllib3==2.8.0
+          EOF
           python3.12 -m pip download --disable-pip-version-check --only-binary=:all: \
             --dest "$STAGE/wheelhouse" -r "$RUNNER_TEMP/runtime-requirements.txt"
 
+          cp "$RUNNER_TEMP/runtime-requirements.txt" "$STAGE/requirements.lock"
           "$STAGE/bin/ffmpeg" -version | head -n 1 > "$STAGE/FFMPEG_VERSION.txt"
           "$STAGE/bin/ffprobe" -version | head -n 1 > "$STAGE/FFPROBE_VERSION.txt"
           printf '%s\n' 'Ubuntu 24.04 x86_64' > "$STAGE/PLATFORM.txt"
@@ -62,14 +69,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          TARGET_REPOSITORY: ${{ github.repository }}
         run: |
           set -Eeuo pipefail
           cd "$RUNNER_TEMP/release"
           ARCHIVE="iptv-runtime-ubuntu-24.04-x86_64.tar.gz"
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber
+          if gh release view "$RELEASE_TAG" --repo "$TARGET_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$ARCHIVE" "$ARCHIVE.sha256" \
+              --repo "$TARGET_REPOSITORY" --clobber
           else
             gh release create "$RELEASE_TAG" "$ARCHIVE" "$ARCHIVE.sha256" \
+              --repo "$TARGET_REPOSITORY" \
               --title "Shared IPTV runtime $RELEASE_TAG" \
               --notes "Ubuntu 24.04 x86_64 runtime bundle containing FFmpeg, FFprobe, required shared libraries, and pinned Python wheels. SHA256 sidecar included."
           fi
