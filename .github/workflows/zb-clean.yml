@@ -1,8 +1,7 @@
 name: ZB subscription collector
 
 on:
-  schedule:
-    - cron: "0 */3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,5 +25,5 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Run scheduled ZB task
+      - name: Run manual ZB acceptance task
         run: bash private-data/zb/run.txt
