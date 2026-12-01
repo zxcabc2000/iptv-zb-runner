@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
+      - name: Checkout runner repository
+        uses: actions/checkout@v4
+
       - name: Checkout private ZB project
         uses: actions/checkout@v4
         with:
