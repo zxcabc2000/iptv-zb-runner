@@ -1,0 +1,76 @@
+name: Build shared runtime release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Runtime release tag"
+        required: true
+        default: "runtime-v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout runner repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3.12-venv
+
+      - name: Build runtime archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          STAGE="$RUNNER_TEMP/runtime-stage"
+          mkdir -p "$STAGE/bin" "$STAGE/lib" "$STAGE/wheelhouse" "$RUNNER_TEMP/release"
+          cp "$(command -v ffmpeg)" "$STAGE/bin/ffmpeg"
+          cp "$(command -v ffprobe)" "$STAGE/bin/ffprobe"
+          chmod 755 "$STAGE/bin/ffmpeg" "$STAGE/bin/ffprobe"
+
+          for executable in "$STAGE/bin/ffmpeg" "$STAGE/bin/ffprobe"; do
+            ldd "$executable" | awk '
+              /=> \/[^ ]+/ { print $3 }
+              /^\// { print $1 }
+            ' | while IFS= read -r library; do
+              if [[ -f "$library" ]]; then
+                cp -L "$library" "$STAGE/lib/$(basename "$library")"
+              fi
+            done
+          done
+
+          printf '%s\n' 'requests==2.32.5' > "$RUNNER_TEMP/runtime-requirements.txt"
+          python3.12 -m pip download --disable-pip-version-check --only-binary=:all: \
+            --dest "$STAGE/wheelhouse" -r "$RUNNER_TEMP/runtime-requirements.txt"
+
+          "$STAGE/bin/ffmpeg" -version | head -n 1 > "$STAGE/FFMPEG_VERSION.txt"
+          "$STAGE/bin/ffprobe" -version | head -n 1 > "$STAGE/FFPROBE_VERSION.txt"
+          printf '%s\n' 'Ubuntu 24.04 x86_64' > "$STAGE/PLATFORM.txt"
+
+          ARCHIVE="$RUNNER_TEMP/release/iptv-runtime-ubuntu-24.04-x86_64.tar.gz"
+          tar -C "$STAGE" -czf "$ARCHIVE" .
+          cd "$RUNNER_TEMP/release"
+          sha256sum "$(basename "$ARCHIVE")" > "$(basename "$ARCHIVE").sha256"
+
+      - name: Publish or update runtime release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/release"
+          ARCHIVE="iptv-runtime-ubuntu-24.04-x86_64.tar.gz"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$ARCHIVE" "$ARCHIVE.sha256" \
+              --title "Shared IPTV runtime $RELEASE_TAG" \
+              --notes "Ubuntu 24.04 x86_64 runtime bundle containing FFmpeg, FFprobe, required shared libraries, and pinned Python wheels. SHA256 sidecar included."
+          fi
+          echo "Published runtime release: $RELEASE_TAG"
