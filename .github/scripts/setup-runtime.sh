@@ -33,6 +33,7 @@ echo "$RUNTIME_DIR/bin" >> "$GITHUB_PATH"
   echo "LD_LIBRARY_PATH=$RUNTIME_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   echo "IPTV_RUNTIME_DIR=$RUNTIME_DIR"
 } >> "$GITHUB_ENV"
+export LD_LIBRARY_PATH="$RUNTIME_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 python3.12 -m venv "$VENV_PATH"
 "$VENV_PATH/bin/python" -m pip install --disable-pip-version-check --no-index \
