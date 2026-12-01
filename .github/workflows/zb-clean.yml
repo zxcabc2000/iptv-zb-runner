@@ -25,5 +25,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
+      - name: Prepare shared runtime
+        run: bash .github/scripts/setup-runtime.sh private-data/zb/requirements.txt private-data/.zb-venv
+
       - name: Run manual ZB acceptance task
         run: bash private-data/zb/run.txt
