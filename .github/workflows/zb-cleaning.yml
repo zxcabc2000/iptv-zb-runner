@@ -35,21 +35,42 @@ jobs:
         working-directory: private-data
         run: .zb-clean-venv/bin/python -m unittest discover -s zb/tests -v
 
-      - name: Run independent ZB playlist cleaner
+      - name: Run one ZB cleaning segment
         working-directory: private-data
         run: .zb-clean-venv/bin/python -m zb.clean
 
-      - name: Commit cleaned playlist and rejection log
+      - name: Commit progress or final result
         working-directory: private-data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Stage additions, modifications, and deletions. In particular, a
-          # completed run must commit removal of the resumable checkpoint.
+          # Commit each segment before scheduling the next one, so a runner
+          # interruption never loses the latest resumable checkpoint.
           git add -A -- zb/
           if git diff --cached --quiet; then
             echo "No cleaner output changes to commit."
           else
-            git commit -m "ZB cleaner: update cleaned playlist"
+            git commit -m "ZB cleaner: save progress or final result"
             git push
           fi
+
+      - name: Automatically continue until cleaning is complete
+        if: success()
+        env:
+          CONTINUATION_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ ! -f private-data/zb/zb_clean_progress.json ]; then
+            echo "No checkpoint remains; cleaning is complete."
+            exit 0
+          fi
+
+          echo "A checkpoint remains. Queueing the next cleaning run."
+          curl --silent --show-error --fail \
+            --request POST \
+            --url "https://api.github.com/repos/${GH_REPOSITORY}/actions/workflows/zb-cleaning.yml/dispatches" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${CONTINUATION_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data '{"ref":"main"}'
+          echo "Continuation queued."
