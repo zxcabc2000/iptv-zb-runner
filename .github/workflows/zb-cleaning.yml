@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: zb-private-data-cleaning
@@ -57,7 +58,7 @@ jobs:
       - name: Automatically continue until cleaning is complete
         if: success()
         env:
-          CONTINUATION_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          CONTINUATION_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
         run: |
           if [ ! -f private-data/zb/zb_clean_progress.json ]; then
