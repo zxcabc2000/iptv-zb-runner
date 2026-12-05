@@ -1,0 +1,49 @@
+name: ZB playlist cleaning
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zb-private-data-cleaning
+  cancel-in-progress: false
+
+jobs:
+  clean-zb-playlist:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout runner repository
+        uses: actions/checkout@v4
+
+      - name: Checkout private ZB project
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/iptv-zb-data
+          token: \${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-data
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Prepare shared runtime
+        run: bash .github/scripts/setup-runtime.sh private-data/zb/requirements.txt private-data/.zb-clean-venv
+
+      - name: Run independent ZB playlist cleaner
+        working-directory: private-data
+        run: .zb-clean-venv/bin/python -m zb.clean
+
+      - name: Commit cleaned playlist and rejection log
+        working-directory: private-data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add zb/zblive.m3u zb/r.txt zb/zb_clean_progress.json zb/zb_clean.log
+          if git diff --cached --quiet; then
+            echo "No cleaner output changes to commit."
+          else
+            git commit -m "ZB cleaner: update cleaned playlist"
+            git push
+          fi
