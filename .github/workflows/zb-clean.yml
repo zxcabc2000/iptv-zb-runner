@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: zb-private-data-collector
@@ -33,3 +34,15 @@ jobs:
 
       - name: Run manual ZB acceptance task
         run: bash private-data/zb/run.txt
+
+      - name: Continue the same subscription when a checkpoint remains
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -f private-data/zb/zb_progress.json ]]; then
+            echo "[ZB] Current subscription is incomplete; queueing one continuation run."
+            gh workflow run zb-clean.yml --repo "$GITHUB_REPOSITORY" --ref main
+          else
+            echo "[ZB] No subscription checkpoint remains; stopping without starting another subscription."
+          fi
