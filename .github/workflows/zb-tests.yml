@@ -1,4 +1,4 @@
-name: ZB safety tests
+name: ZB safety tests (isolated, no collector execution)
 
 on:
   push:
