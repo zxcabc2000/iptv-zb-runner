@@ -1,6 +1,9 @@
 name: ZB safety tests
 
 on:
+  push:
+    paths:
+      - '.github/workflows/zb-tests.yml'
   workflow_dispatch:
     inputs:
       private_ref:
