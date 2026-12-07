@@ -34,6 +34,6 @@ jobs:
       - name: Prepare shared runtime
         run: bash .github/scripts/setup-runtime.sh private-data/zb/requirements.txt private-data/.zb-test-venv
 
-      - name: Run ZB unit and integrity tests only
+      - name: Run ZB unit and integrity tests only (retest)
         working-directory: private-data
         run: .zb-test-venv/bin/python -m unittest discover -s zb/tests -v
