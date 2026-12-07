@@ -1,0 +1,36 @@
+name: ZB safety tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      private_ref:
+        description: Private ZB branch to test
+        required: true
+        default: zb-playlist-integrity-guard
+
+permissions:
+  contents: read
+
+jobs:
+  zb-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout runner repository
+        uses: actions/checkout@v4
+
+      - name: Checkout private ZB project
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/iptv-zb-data
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-data
+          ref: ${{ inputs.private_ref }}
+          fetch-depth: 1
+
+      - name: Prepare shared runtime
+        run: bash .github/scripts/setup-runtime.sh private-data/zb/requirements.txt private-data/.zb-test-venv
+
+      - name: Run ZB unit and integrity tests only
+        working-directory: private-data
+        run: .zb-test-venv/bin/python -m unittest discover -s zb/tests -v
