@@ -9,7 +9,7 @@ on:
       private_ref:
         description: Private ZB branch to test
         required: true
-        default: zb-playlist-integrity-guard
+        default: main
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
           repository: zxcabc2000/iptv-zb-data
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: private-data
-          ref: ${{ inputs.private_ref || 'zb-playlist-integrity-guard' }}
+          ref: ${{ inputs.private_ref || 'main' }}
           fetch-depth: 1
 
       - name: Prepare shared runtime
