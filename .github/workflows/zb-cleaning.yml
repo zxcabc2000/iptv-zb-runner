@@ -8,7 +8,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: zb-private-data-cleaning
+  group: zb-private-data-writer
   cancel-in-progress: false
 
 jobs:
