@@ -28,7 +28,7 @@ jobs:
           repository: zxcabc2000/iptv-zb-data
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: private-data
-          ref: ${{ inputs.private_ref }}
+          ref: ${{ inputs.private_ref || 'zb-playlist-integrity-guard' }}
           fetch-depth: 1
 
       - name: Prepare shared runtime
