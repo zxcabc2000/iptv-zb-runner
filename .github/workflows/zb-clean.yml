@@ -2,11 +2,6 @@ name: ZB subscription collector
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/zb-clean.yml
 
 permissions:
   contents: read
