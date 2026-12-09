@@ -34,7 +34,7 @@ The workflow does not publish private source data or playlist output to this rep
 ## Adult x.m3u playlist builder
 
 - Workflow: `.github/workflows/x-playlist.yml`
-- Trigger: manual (`workflow_dispatch`) and daily at 05:00 Asia/Shanghai.
+- Trigger: manual only (`workflow_dispatch`).
 - Runs from this public runner; the builder and its selection rules live in
   `x/` in the private repository `zxcabc2000/iptv-zb-data`.
 - Generates a separate private `x.m3u` from `live.m3u`, `zb/zblive.m3u` and

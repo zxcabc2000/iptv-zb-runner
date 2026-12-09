@@ -2,9 +2,6 @@ name: Adult x.m3u playlist builder
 
 on:
   workflow_dispatch:
-  schedule:
-    # 05:00 Asia/Shanghai (UTC+8), after the final live playlist workflow
-    - cron: "0 21 * * *"
 
 permissions:
   contents: read
