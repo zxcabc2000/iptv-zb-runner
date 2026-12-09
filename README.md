@@ -13,3 +13,20 @@ This public repository contains execution workflows only. Source lists, collecto
 - Requires the public runner repository secret `PRIVATE_REPO_TOKEN` with read/write access to the private data repository.
 
 The workflow does not publish private source data or playlist output to this repository.
+
+## Final live playlist builder
+
+- Workflow: `.github/workflows/live-final.yml`
+- Trigger: manual (`workflow_dispatch`) and daily at 04:30 Asia/Shanghai.
+- Runs only from this public runner; the real code lives in the private
+  repository `zxcabc2000/iptv-zb-data` under `final/`.
+- Inputs are strictly the private `live.m3u` (its user-managed `置顶` block is
+  preserved verbatim), `zb/zblive.m3u` and `sd/sdlive.m3u`.
+- Channels are auto-classified into 置顶 / 香港 / 澳门 / 台湾 / 央视 / 卫视 /
+  广东 / 大美中国 / 舌尖上的中国 / iPanda, with news channels first in the
+  Hong Kong, Macau and Taiwan groups. Names are normalized (traditional to
+  simplified, aliases collapsed, CCTV as `cctv-N`); all distinct playback URLs
+  per channel are kept. The result overwrites the private `live.m3u`.
+- The workflow does not publish private source data or playlist output to this
+  repository. It requires the secret `PRIVATE_REPO_TOKEN` with read/write
+  access to the private data repository.
