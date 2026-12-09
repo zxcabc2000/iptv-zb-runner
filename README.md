@@ -30,3 +30,16 @@ The workflow does not publish private source data or playlist output to this rep
 - The workflow does not publish private source data or playlist output to this
   repository. It requires the secret `PRIVATE_REPO_TOKEN` with read/write
   access to the private data repository.
+
+## Adult x.m3u playlist builder
+
+- Workflow: `.github/workflows/x-playlist.yml`
+- Trigger: manual (`workflow_dispatch`) and daily at 05:00 Asia/Shanghai.
+- Runs from this public runner; the builder and its selection rules live in
+  `x/` in the private repository `zxcabc2000/iptv-zb-data`.
+- Generates a separate private `x.m3u` from `live.m3u`, `zb/zblive.m3u` and
+  `sd/sdlive.m3u`. It includes channels in the ZB `私密频道` group and rows
+  matching adult-content hints. It does not change `live.m3u`.
+- Requires the secret `PRIVATE_REPO_TOKEN` with read/write access to the
+  private data repository.
+- Private source data and playlist output are not published to this repository.

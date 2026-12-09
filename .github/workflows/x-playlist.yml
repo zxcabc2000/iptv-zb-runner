@@ -1,0 +1,38 @@
+name: Adult x.m3u playlist builder
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 05:00 Asia/Shanghai (UTC+8), after the final live playlist workflow
+    - cron: "0 21 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-private-data-writer
+  cancel-in-progress: false
+
+jobs:
+  build-adult-playlist:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout runner repository
+        uses: actions/checkout@v4
+
+      - name: Checkout private data project
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/iptv-zb-data
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-data
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Prepare shared runtime
+        run: bash .github/scripts/setup-runtime.sh private-data/final/requirements.txt private-data/.x-venv
+
+      - name: Build and publish x.m3u
+        run: bash private-data/x/run.txt
