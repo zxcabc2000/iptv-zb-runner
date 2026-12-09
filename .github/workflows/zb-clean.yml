@@ -2,6 +2,9 @@ name: ZB subscription collector
 
 on:
   workflow_dispatch:
+  schedule:
+    # 03:00 Asia/Shanghai (UTC+8) = 19:00 UTC previous day
+    - cron: "0 19 * * *"
 
 permissions:
   contents: read
