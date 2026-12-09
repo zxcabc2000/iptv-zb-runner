@@ -22,7 +22,8 @@ The workflow does not publish private source data or playlist output to this rep
 - The cleaner code lives in `live/` in private repository
   `zxcabc2000/iptv-zb-data`. It probes every unique non-pinned stream in
   `live.m3u`, removes failed sources, and preserves the exact `置顶` entries,
-  source order, and metadata.
+  channel order, and metadata. URLs for the same channel are sorted with the
+  fastest measured first-frame startup first.
 - A safety floor prevents overwriting a large playlist if fewer than 10
   ordinary streams pass. The workflow serializes with other live playlist
   writers and requires `PRIVATE_REPO_TOKEN` with read/write access.
