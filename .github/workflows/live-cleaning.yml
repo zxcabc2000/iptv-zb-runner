@@ -1,0 +1,91 @@
+name: Live playlist cleaning
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: live-private-data-writer
+  cancel-in-progress: false
+
+jobs:
+  clean-live-playlist:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout runner repository
+        uses: actions/checkout@v4
+
+      - name: Checkout private data project
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/iptv-zb-data
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-data
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Prepare shared runtime
+        run: bash .github/scripts/setup-runtime.sh private-data/zb/requirements.txt private-data/.live-clean-venv
+
+      - name: Run live cleaner tests
+        working-directory: private-data
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: .live-clean-venv/bin/python -m unittest discover -s live/tests -v
+
+      - name: Validate one live playlist segment
+        working-directory: private-data
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: .live-clean-venv/bin/python -m live.clean
+
+      - name: Commit progress or final result
+        working-directory: private-data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- live/ live.m3u
+          if git diff --cached --quiet; then
+            echo "No cleaner output changes to commit."
+          else
+            git commit -m "Live cleaner: save progress or final result"
+            for attempt in 1 2 3 4; do
+              if git push origin HEAD:main; then
+                exit 0
+              fi
+              if [ "$attempt" -eq 4 ]; then
+                break
+              fi
+              sleep $((attempt * 8))
+              git fetch origin main
+              git rebase origin/main
+            done
+            echo "::error::Could not push live cleaner progress after four attempts"
+            exit 1
+          fi
+
+      - name: Automatically continue until cleaning is complete
+        if: success()
+        env:
+          CONTINUATION_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ ! -f private-data/live/live_clean_progress.json ]; then
+            echo "No checkpoint remains; cleaning is complete."
+            exit 0
+          fi
+
+          echo "A checkpoint remains. Queueing the next cleaning run."
+          curl --silent --show-error --fail \
+            --request POST \
+            --url "https://api.github.com/repos/${GH_REPOSITORY}/actions/workflows/live-cleaning.yml/dispatches" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${CONTINUATION_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data '{"ref":"main"}'
+          echo "Continuation queued."
