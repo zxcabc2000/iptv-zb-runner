@@ -2,10 +2,6 @@ name: Final live playlist builder
 
 on:
   workflow_dispatch:
-  schedule:
-    # 04:30 Asia/Shanghai (UTC+8) = 20:30 UTC previous day, after ZB/SD collectors
-    - cron: "30 20 * * *"
-
 permissions:
   contents: read
 
