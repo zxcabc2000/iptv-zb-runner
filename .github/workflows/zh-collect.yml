@@ -28,10 +28,5 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
       - name: Run private ZH task
         run: bash private-data/zh/run.txt
