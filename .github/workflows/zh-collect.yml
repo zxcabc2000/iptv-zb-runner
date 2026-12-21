@@ -28,5 +28,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
+      - name: Prepare shared runtime
+        run: bash .github/scripts/setup-runtime.sh private-data/zh/requirements.txt private-data/.zh-venv
+
       - name: Run private ZH task
         run: bash private-data/zh/run.txt
